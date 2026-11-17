@@ -1,0 +1,35 @@
+# POTS phone test kit
+
+Bench test for the museum "lift the handset, hear a story" exhibit: an Asterisk server in Docker, plus a Grandstream HT801 and your phone. Design and sources are in the wiki: `projects/pots-modem-phone/` (`_index.md`, `sources.md`). Nothing here has been tried with a real HT801 yet.
+
+## What was verified (on a Mac, no HT801)
+- The image builds (Ubuntu 24.04, Asterisk 20.6 from apt) and starts.
+- One SIP endpoint `ht801` loads; no trunks, no outbound routes.
+- Extensions 100 to 104 run and play all the WAV files; an unknown number such as 5551212 gets a congestion tone and hangs up.
+- Not verified: registration with a real HT801, audio reaching a handset, ringing, rotary and push-button phones, Docker Desktop NAT with real RTP.
+
+## Quick start
+1. `cp .env.example .env` and edit: `HOST_IP` (this computer's LAN address, reserve it on your router) and `SIP_PASSWORD`.
+2. `python3 -I tools/make_audio.py` then `tools/make_story.sh` (macOS) to create placeholder sounds in `audio/`. Replace them with real recordings later (`tools/convert.sh file.mp3 story`).
+3. `docker compose up -d --build`
+4. In the HT801 web page (address from your router, admin password on the sticker underneath, per an Amazon reviewer), set the FXS port: SIP User ID and Authenticate ID `ht801`, password = `SIP_PASSWORD`, SIP server = `HOST_IP`, preferred codec PCMU. Turn off silence suppression and any echo suppression. Set **Offhook Auto-Dial** to `100`. These field names are from Grandstream support articles and may differ on the V2 firmware; check the HT80x admin guide.
+5. Check `docker exec pots-phone-asterisk asterisk -rx "pjsip show contacts"` shows `ht801` Avail.
+6. Lift the handset: dial tone, clicks, then the story. Try Auto-Dial `101` to `104` to hear one sound at a time (tone, clicks, modem, story).
+7. `./ring.sh` makes the phone ring and plays extension 100 when answered (`./ring.sh 103` for the modem).
+
+## Files
+- `asterisk/pjsip.conf.template`: one endpoint, filled in from `.env` at start. Unknown callers are rejected.
+- `asterisk/extensions.conf`: playback only; anything else goes to congestion.
+- `audio/`: 8 kHz mono 16-bit WAV, mounted read-only. Swap content by replacing files; no restart needed.
+- `tools/make_audio.py`: synthetic dial tone (350+440 Hz), dial clicks, Bell 103 test sound. Test synthesis only; timing and mark/space polarity not checked against the 103A manual.
+- `tools/make_story.sh`: placeholder voice via macOS `say`.
+
+## Safety and limits
+- Test credentials only. Never forward port 5060 or 10000 to 10100 from your router.
+- Phone ring voltage is a shock hazard (about 90 V AC on the network; the HT801 level is unpublished). Do not touch the phone line while it rings. Use the shipped wall supply and do not open the box.
+- Do not connect the HT801 phone port to a wall jack.
+
+## If it does not work
+- Call connects, no sound one way: Docker NAT. On a Linux host use `network_mode: host`; on Docker Desktop confirm `HOST_IP` is right and ports 5060/udp and 10000-10100/udp are not blocked by a firewall.
+- Bell stays silent: the HT801 may not drive an old mechanical ringer; reviewers suggest adjusting the phone's ringer. Pickup still works.
+- Unknown: whether the HT801 can reach the server only after registering; this kit assumes it registers.

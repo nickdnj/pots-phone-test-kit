@@ -1,0 +1,38 @@
+; One endpoint only: the HT801. No trunks, no registrations to anything outside.
+; ${HOST_IP} and ${SIP_PASSWORD} are filled in by entrypoint.sh from .env.
+; Anonymous/unknown callers are rejected because no "anonymous" endpoint exists.
+
+[transport-udp]
+type=transport
+protocol=udp
+bind=0.0.0.0:5060
+; Docker Desktop (Mac) NAT: advertise the computer's LAN address, not the container's.
+external_media_address=${HOST_IP}
+external_signaling_address=${HOST_IP}
+local_net=172.16.0.0/12
+local_net=192.168.65.0/24
+
+[ht801]
+type=endpoint
+context=exhibit
+disallow=all
+allow=ulaw
+allow=alaw
+direct_media=no
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
+auth=ht801-auth
+aors=ht801
+
+[ht801-auth]
+type=auth
+auth_type=userpass
+username=ht801
+password=${SIP_PASSWORD}
+
+[ht801]
+type=aor
+max_contacts=1
+remove_existing=yes
+qualify_frequency=30
