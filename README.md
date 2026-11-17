@@ -10,7 +10,7 @@ Bench test for the museum "lift the handset, hear a story" exhibit: an Asterisk 
 
 ## Quick start
 1. `cp .env.example .env` and edit: `HOST_IP` (this computer's LAN address, reserve it on your router) and `SIP_PASSWORD`.
-2. `python3 -I tools/make_audio.py`, `tools/make_story.sh` (macOS), then `python3 -I tools/make_pickup.py` to create placeholder sounds in `audio/`, including `pickup.wav` (narration, then the modem tones). Replace them with real recordings later (`tools/convert.sh file.mp3 story`).
+2. `python3 -I tools/make_audio.py`, then render the voice (`python3 -I tools/render_voice.py`, ElevenLabs "Nick 2", needs `ELEVENLABS_API_KEY`, spends credits; or the free macOS stand-in `tools/make_story.sh` for the narration only, copy `story.wav` to `outro.wav` to test) and `python3 -I tools/make_pickup.py` to create placeholder sounds in `audio/`, including `pickup.wav` (narration, then the modem tones, then a spoken conclusion). Replace them with real recordings later (`tools/convert.sh file.mp3 story`).
 3. `docker compose up -d --build`
 4. In the HT801 web page (address from your router, admin password on the sticker underneath, per an Amazon reviewer), set the FXS port: SIP User ID and Authenticate ID `ht801`, password = `SIP_PASSWORD`, SIP server = `HOST_IP`, preferred codec PCMU. Turn off silence suppression and any echo suppression. Set **Offhook Auto-Dial** to `100`. These field names are from Grandstream support articles and may differ on the V2 firmware; check the HT80x admin guide.
 5. Check `docker exec pots-phone-asterisk asterisk -rx "pjsip show contacts"` shows `ht801` Avail.
@@ -22,8 +22,10 @@ Bench test for the museum "lift the handset, hear a story" exhibit: an Asterisk 
 - `asterisk/extensions.conf`: playback only; anything else goes to congestion.
 - `audio/`: 8 kHz mono 16-bit WAV, mounted read-only. Swap content by replacing files; no restart needed.
 - `tools/make_audio.py`: synthetic dial tone (350+440 Hz), dial clicks, Bell 103 test sound. Test synthesis only; timing and mark/space polarity not checked against the 103A manual.
-- `tools/make_story.sh`: placeholder narration via macOS `say` (edit the text).
-- `tools/make_pickup.py`: joins the narration and the modem tones into `pickup.wav`, the file extension 100 plays after the dial tone and clicks.
+- `script/narration.txt`, `script/conclusion.txt`: the words (edit these, then re-render).
+- `tools/render_voice.py`: renders both with the ElevenLabs "Nick 2" voice via curl; key from the environment only.
+- `tools/make_story.sh`: free macOS `say` stand-in for the narration.
+- `tools/make_pickup.py`: joins the narration, the modem tones and the conclusion into `pickup.wav`, the file extension 100 plays after the dial tone and clicks.
 
 ## Safety and limits
 - Test credentials only. Never forward port 5060 or 10000 to 10100 from your router.
