@@ -1,8 +1,9 @@
 #!/bin/sh
-# Placeholder story using the macOS "say" voice. Replace audio/story.wav with a real recording.
+# Narration (Nick-approved script, 2026-11-17) rendered with the macOS "say" voice as a free stand-in.
+# Replace audio/story.wav with the ElevenLabs "Nick 2" render when available.
 # Usage: tools/make_story.sh "Hey, this is an old phone..."
 set -eu
-TEXT="${1:-Hey, this is an old phone. What you are hearing is a modem, how computers talked over a telephone line, at three hundred bits per second. The Wang computer next to you could use sounds just like these to send data across town. Thanks for stopping by.}"
+TEXT="${1:-You're holding the line to a Wang computer. Wang Laboratories was founded by An Wang, who invented the magnetic core memory that early computers used to remember things. Before the internet, a machine like the one beside you would dial another computer over an ordinary phone line, and they'd greet each other with this sound. Listen.}"
 OUT="$(cd "$(dirname "$0")/.." && pwd)/audio"; mkdir -p "$OUT"
 TMP="$(mktemp -t story).aiff"
 say -o "$TMP" "$TEXT"
