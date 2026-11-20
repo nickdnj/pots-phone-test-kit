@@ -57,4 +57,4 @@ patch cable is fine (the HT801 and any NIC from the last 20 years auto-cross).
 
 ## Limits of this server (bench-grade)
 No authentication (fine on a private two-device cable), no ringing, plays the
-sequence once per pickup and hangs up. It needs Python 3.8 or newer and nothing else.
+sequence once per pickup and hangs up. It needs only Python (written for 3.8+, tested on 3.12 only) and no other packages.
