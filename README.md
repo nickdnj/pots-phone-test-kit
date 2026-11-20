@@ -36,3 +36,18 @@ Bench test for the museum "lift the handset, hear a story" exhibit: an Asterisk 
 - Call connects, no sound one way: Docker NAT. On a Linux host use `network_mode: host`; on Docker Desktop confirm `HOST_IP` is right and ports 5060/udp and 10000-10100/udp are not blocked by a firewall.
 - Bell stays silent: the HT801 may not drive an old mechanical ringer; reviewers suggest adjusting the phone's ringer. Pickup still works.
 - Unknown: whether the HT801 can reach the server only after registering; this kit assumes it registers.
+
+
+## Mac bench test without Docker (verified 2026-11-20)
+
+Docker Desktop on a Mac NATs the RTP audio: the HT801 registered and the call
+connected, but no audio flowed (Asterisk sent ~50 packets/s, received none). Run
+the stdlib-only server instead; it needs no install:
+
+```bash
+docker compose down            # free port 5060
+python3 native/sipplay.py      # leave running; lift the handset
+```
+
+Lifting the handset played dial tone, clicks and the full narration/modem/outro.
+It has no authentication and no ringing; use Asterisk on a Linux host (Pi) for those.
