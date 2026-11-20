@@ -15,7 +15,7 @@ implemented here (the Asterisk kit's ring.sh does that).
 Usage:  python3 native/sipplay.py [--host-ip 192.168.1.50] [--audio audio]
 Verified 2026-11-20: HT801V2 lifted handset -> full 40 s pickup sequence heard.
 """
-import argparse, asyncio, audioop, os, random, re, socket, sys, time, wave
+import argparse, asyncio, array, os, random, re, sys, time, wave
 
 SEQUENCES = {
     "100": ["dial-tone", "dial-clicks", "pickup"],
@@ -31,10 +31,35 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+def _ulaw(sample):
+    """ITU-T G.711 u-law encode of one signed 16-bit sample (pure Python, no audioop)."""
+    BIAS, CLIP = 0x84, 32635
+    sign = 0x80 if sample < 0 else 0
+    if sample < 0:
+        sample = -sample
+    sample = min(sample, CLIP) + BIAS
+    exp = 7
+    mask = 0x4000
+    while exp > 0 and not (sample & mask):
+        exp -= 1
+        mask >>= 1
+    return ~(sign | (exp << 4) | ((sample >> (exp + 3)) & 0x0F)) & 0xFF
+
+
+_TABLE = None
+
+
 def load_ulaw(path):
+    global _TABLE
+    if _TABLE is None:
+        _TABLE = {v: _ulaw(v) for v in range(-32768, 32768)}
     with wave.open(path, "rb") as w:
         assert w.getframerate() == 8000 and w.getnchannels() == 1 and w.getsampwidth() == 2, path
-        return audioop.lin2ulaw(w.readframes(w.getnframes()), 2)
+        pcm = array.array("h")
+        pcm.frombytes(w.readframes(w.getnframes()))
+        if sys.byteorder == "big":
+            pcm.byteswap()
+    return bytes(_TABLE[v] for v in pcm)
 
 
 def parse(data):
@@ -69,6 +94,18 @@ def contact_addr(c):
 
 class Call:
     pass
+
+
+class RtpRx(asyncio.DatagramProtocol):
+    """Counts RTP from the phone and follows its source address (symmetric RTP)."""
+    def __init__(self, call):
+        self.c = call
+
+    def datagram_received(self, data, addr):
+        self.c.rx += 1
+        if self.c.rx == 1:
+            log("first RTP packet FROM phone:", addr)
+        self.c.remote = addr
 
 
 class Server(asyncio.DatagramProtocol):
@@ -172,16 +209,21 @@ class Server(asyncio.DatagramProtocol):
             self.send(self.response(488, "Not Acceptable Here", hdrs, vias, addr, to_tag="x"), addr)
             return
         remote = (m.group(1), int(p.group(1)))
-        # RTP socket
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # RTP socket (asyncio datagram endpoint: portable, incl. Windows)
+        loop = asyncio.get_running_loop()
+        c = Call(); c.cancel = False; c.t0 = time.time(); c.callid = callid
+        c.remote = remote; c.rx = 0
+        rtp = None; lport = None
         for port in range(10000, 10100, 2):
             try:
-                sock.bind(("0.0.0.0", port)); break
+                rtp, _ = await loop.create_datagram_endpoint(lambda: RtpRx(c), local_addr=("0.0.0.0", port))
+                lport = port
+                break
             except OSError:
                 continue
-        sock.setblocking(False)
-        lport = sock.getsockname()[1]
-        c = Call(); c.cancel = False; c.t0 = time.time(); c.callid = callid
+        if rtp is None:
+            self.send(self.response(503, "Service Unavailable", hdrs, vias, addr, to_tag="x"), addr)
+            return
         self.calls[callid] = c
         tag = "%08x" % random.getrandbits(32)
         osdp = ("v=0\r\no=exhibit 1 1 IN IP4 %s\r\ns=exhibit\r\nc=IN IP4 %s\r\nt=0 0\r\n"
@@ -191,19 +233,6 @@ class Server(asyncio.DatagramProtocol):
                         extra=f"Contact: <sip:exhibit@{self.host_ip}:5060>\r\nAllow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n", body=osdp)
         self.send(c.last_200, addr)
         log(f"answered; sending audio to {remote} from port {lport}")
-        c.remote = remote; c.rx = 0
-        loop = asyncio.get_running_loop()
-
-        def on_rx():
-            try:
-                d, a = sock.recvfrom(2048)
-            except BlockingIOError:
-                return
-            c.rx += 1
-            if c.rx == 1:
-                log("first RTP packet FROM phone:", a)
-            c.remote = a  # symmetric RTP
-        loop.add_reader(sock.fileno(), on_rx)
         await asyncio.sleep(0.5)
         # stream
         ssrc = random.getrandbits(32); seqn = random.getrandbits(16); ts = random.getrandbits(32)
@@ -221,7 +250,7 @@ class Server(asyncio.DatagramProtocol):
                 hdr = bytes([0x80, 0x80 if first else 0x00]) + seqn.to_bytes(2, "big") + ts.to_bytes(4, "big") + ssrc.to_bytes(4, "big")
                 first = False
                 try:
-                    sock.sendto(hdr + chunk, c.remote)
+                    rtp.sendto(hdr + chunk, c.remote)
                 except OSError as e:
                     log("rtp send error", e)
                 seqn = (seqn + 1) & 0xFFFF; ts = (ts + FRAME) & 0xFFFFFFFF; sent += 1
@@ -232,8 +261,7 @@ class Server(asyncio.DatagramProtocol):
             if c.cancel:
                 break
         log(f"done: sent {sent} RTP packets, received {c.rx} from phone")
-        loop.remove_reader(sock.fileno())
-        sock.close()
+        rtp.close()
         if not c.cancel:
             self.bye(hdrs, addr, tag)
             await asyncio.sleep(1)
