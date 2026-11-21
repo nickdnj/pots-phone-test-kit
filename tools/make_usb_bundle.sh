@@ -24,7 +24,7 @@ git archive --format=tar HEAD | tar -x -C "$OUT/extras/source"
 mkdir -p "$OUT/extras/source/audio"; cp audio/*.wav "$OUT/extras/source/audio/"
 cp native/sipplay.py native/testcall.py "$OUT/extras/source/native/"; cp -R usb tools "$OUT/extras/source/"
 { echo "POTS exhibit phone USB bundle"; echo "built $(date '+%Y-%m-%d %H:%M') from commit $(git rev-parse --short HEAD)$(git diff --quiet || echo ' +uncommitted changes')"; echo;
-  (cd "$OUT" && find . -type f ! -name MANIFEST.txt | sort | xargs shasum -a 256); } > "$OUT/MANIFEST.txt.tmp"
-crlf "$OUT/MANIFEST.txt.tmp" "$OUT/MANIFEST.txt"; rm "$OUT/MANIFEST.txt.tmp"
+  (cd "$OUT" && find . -type f ! -name MANIFEST.txt | sort | xargs shasum -a 256); } > dist/MANIFEST.tmp
+crlf dist/MANIFEST.tmp "$OUT/MANIFEST.txt"; rm dist/MANIFEST.tmp
 (cd dist && rm -f pots-exhibit.zip && zip -qr pots-exhibit.zip pots-exhibit)
 du -sh "$OUT" dist/pots-exhibit.zip
