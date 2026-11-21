@@ -29,15 +29,17 @@ network cable and the HT801 turns it into the phone line.
   The HT801 needs a fixed address so it can find the PC with no router.
   Easiest: do this while the HT801 is still on a normal network where you can reach
   its web page, then move the cable to the PC.
-    Network Settings > IPv4 address type ......... Statically configured
+    Port Settings > FXS PORT > General Settings
+       Primary SIP Server 192.168.10.1 ............ Save and Apply
+    Network Settings > Ethernet Settings
+       IPv4 Address Type: Statically configured
        IP Address 192.168.10.2   Subnet Mask 255.255.255.0
        Default Router 192.168.10.1   DNS Server 1 192.168.10.1
-    FXS Port > Primary SIP Server ................. 192.168.10.1
-    FXS Port > Off-hook Auto-Dial ................. 100
-    (already set from bench testing: PCMU codec first, silence suppression off,
+       Save and Apply, then OK to "Reboot now?"
+    (already set from bench testing: Off-hook Auto-Dial 100, PCMU codec first, silence suppression off,
      fax mode Pass-Through, Re-INVITE after fax tone off, SIP registration on)
-  Save, Apply, reboot the HT801. After the move its page is http://192.168.10.2
-  from the exhibit PC only.
+  Then move the HT801's INTERNET cable to the PC. Its page is now http://192.168.10.2,
+  reachable from the exhibit PC only. Verified 2026-11-21 on a Windows 10 laptop.
 
   If the HT801 gets lost: hold its RESET button 7 seconds = factory reset (back to DHCP,
   admin password back to the one on its label). Then redo step 2 from a normal network.

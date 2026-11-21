@@ -84,8 +84,8 @@ try {
 
     Step "DONE"
     Write-Host "HT801 settings (web page, from this PC once cabled: http://192.168.10.2):"
-    Write-Host "  Network > IPv4 address type: Static   IP 192.168.10.2   Subnet 255.255.255.0   Default Router 192.168.10.1"
-    Write-Host "  FXS Port > Primary SIP Server: 192.168.10.1   Off-hook Auto-Dial: 100"
+    Write-Host "  Network Settings > Ethernet Settings: Statically configured, IP 192.168.10.2   Subnet 255.255.255.0   Default Router 192.168.10.1"
+    Write-Host "  Port Settings > FXS PORT: Primary SIP Server 192.168.10.1 (Off-hook Auto-Dial 100)"
     Write-Host "Watch the exhibit:  double-click C:\exhibit\show-log.bat"
     Write-Host "Lift the handset: you should hear dial tone, dialing, then the story."
 }
