@@ -51,3 +51,12 @@ python3 native/sipplay.py      # leave running; lift the handset
 
 Lifting the handset played dial tone, clicks and the full narration/modem/outro.
 It has no authentication and no ringing; use Asterisk on a Linux host (Pi) for those.
+
+## Offline USB install stick (museum PC, no network)
+
+`tools/make_usb_bundle.sh` builds `dist/pots-exhibit/` (and `dist/pots-exhibit.zip`, about 81 MB):
+the exhibit, Python 3.8.10 embeddable for 64- and 32-bit Windows (unzipped, no install needed),
+`INSTALL.bat`/`UNINSTALL.bat`, the HT801 V2 guides, spare Python 3.12 installers and the full source.
+`vendor/` (the downloads) and `dist/` are git-ignored; see the script header for the download URLs.
+On the PC, right-click `INSTALL.bat` > Run as administrator; `README.txt` on the stick covers the HT801
+settings and testing. Verified 2026-11-21 on a Windows 10 laptop: both Pythons pass `testcall.py` over loopback.

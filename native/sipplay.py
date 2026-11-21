@@ -12,7 +12,7 @@ It answers REGISTER (no password: bench/LAN use only) and INVITE, streams
 G.711 u-law RTP, then sends BYE. Ringing the phone from the server is NOT
 implemented here (the Asterisk kit's ring.sh does that).
 
-Usage:  python3 native/sipplay.py [--host-ip 192.168.1.50] [--audio audio]
+Usage:  python3 native/sipplay.py [--host-ip 192.168.1.50] [--audio audio] [--check]
 Verified 2026-11-20: HT801V2 lifted handset -> full 40 s pickup sequence heard.
 """
 import argparse, asyncio, array, os, random, re, sys, time, wave
@@ -281,9 +281,15 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host-ip", default=os.environ.get("HOST_IP", "192.168.1.50"))
     ap.add_argument("--audio", default=os.path.join(os.path.dirname(__file__), "..", "audio"))
+    ap.add_argument("--check", action="store_true", help="load the audio files, report, and exit")
     a = ap.parse_args()
     loop = asyncio.get_running_loop()
     srv = Server(a.host_ip, a.audio)
+    if a.check:
+        for n in sorted(srv.audio):
+            log("audio ok: %s (%.1fs)" % (n, len(srv.audio[n]) / 8000))
+        log("Python", sys.version.split()[0], "- self-check passed")
+        return
     await loop.create_datagram_endpoint(lambda: srv, local_addr=("0.0.0.0", 5060))
     log(f"exhibit server listening on {a.host_ip}:5060 (UDP). Ctrl-C to stop.")
     await asyncio.Event().wait()

@@ -1,3 +1,5 @@
 .env
 audio/*.wav
 __pycache__/
+dist/
+vendor/
