@@ -22,7 +22,7 @@ network cable and the HT801 turns it into the phone line.
      Do NOT pick the PC's normal internet/Wi-Fi connection.
   d. It copies everything to C:\exhibit, opens the firewall for the phone box only,
      gives that port the address 192.168.10.1 and makes the exhibit start every time
-     the PC is switched on (no login needed).
+     the PC is switched on (no login needed), and stops the PC going to sleep.
 
 2. SET UP THE HT801 (once)
 --------------------------

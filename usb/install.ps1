@@ -69,6 +69,11 @@ try {
         Write-Host "'$name' is now $ip (no router, no internet: phone box only)"
     }
 
+    Step "Keep the PC awake (a sleeping PC means a dead phone)"
+    & powercfg /change standby-timeout-ac 0
+    & powercfg /change hibernate-timeout-ac 0
+    Write-Host "sleep and hibernate turned off while on mains power (the screen may still turn off)"
+
     Step "Start automatically when the PC turns on"
     $a = New-ScheduledTaskAction -Execute "$dest\start-exhibit.bat"
     $t = New-ScheduledTaskTrigger -AtStartup
