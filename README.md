@@ -60,3 +60,7 @@ the exhibit, Python 3.8.10 embeddable for 64- and 32-bit Windows (unzipped, no i
 `vendor/` (the downloads) and `dist/` are git-ignored; see the script header for the download URLs.
 On the PC, right-click `INSTALL.bat` > Run as administrator; `README.txt` on the stick covers the HT801
 settings and testing. Verified 2026-11-21 on a Windows 10 laptop: both Pythons pass `testcall.py` over loopback.
+
+## Project website (`docs/`)
+
+`docs/index.html` is a single-page site about the exhibit, ready for GitHub Pages (Settings › Pages › branch `main`, folder `/docs`). It has the full call with a live oscilloscope, the five clips (`docs/audio/*.mp3`, converted from `audio/*.wav`), a rotary dial you can drag (extensions 100 to 104 work as on the museum server), and a Bell 103 FSK encoder that plays whatever you type at 300 baud. It has no build step and no dependencies apart from Google Fonts. To preview it: `python3 -m http.server --directory docs`, then open http://localhost:8000. Pages is not turned on: the repo is private.
