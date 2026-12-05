@@ -1,66 +1,105 @@
-# POTS phone test kit
+# POTS Exhibit Phone
 
-Bench test for the museum "lift the handset, hear a story" exhibit: an Asterisk server in Docker, plus a Grandstream HT801 and your phone. Design and sources are in the wiki: `projects/pots-modem-phone/` (`_index.md`, `sources.md`). Nothing here has been tried with a real HT801 yet.
+**Lift the handset of a vintage telephone and hear a computer talk.** An exhibit at the Vintage Computer Federation museum (InfoAge, Wall NJ), live since 2026-11-22.
 
-## What was verified (on a Mac, no HT801)
-- The image builds (Ubuntu 24.04, Asterisk 20.6 from apt) and starts.
-- One SIP endpoint `ht801` loads; no trunks, no outbound routes.
-- Extensions 100 to 104 run and play all the WAV files; an unknown number such as 5551212 gets a congestion tone and hangs up.
-- Not verified: registration with a real HT801, audio reaching a handset, ringing, rotary and push-button phones, Docker Desktop NAT with real RTP.
+A visitor picks up an old phone sitting beside a Wang computer and hears:
 
-## Quick start
-1. `cp .env.example .env` and edit: `HOST_IP` (this computer's LAN address, reserve it on your router) and `SIP_PASSWORD`.
-2. `python3 -I tools/make_audio.py`, then render the voice (`python3 -I tools/render_voice.py`, ElevenLabs "Nick 2", needs `ELEVENLABS_API_KEY`, spends credits; or the free macOS stand-in `tools/make_story.sh` for the narration only, copy `story.wav` to `outro.wav` to test) and `python3 -I tools/make_pickup.py` to create placeholder sounds in `audio/`, including `pickup.wav` (narration, then the modem tones, then a spoken conclusion). Replace them with real recordings later (`tools/convert.sh file.mp3 story`).
-3. `docker compose up -d --build`
-4. In the HT801 web page (address from your router, admin password on the sticker underneath, per an Amazon reviewer), set the FXS port: SIP User ID and Authenticate ID `ht801`, password = `SIP_PASSWORD`, SIP server = `HOST_IP`, preferred codec PCMU. Turn off silence suppression and any echo suppression. Set **Offhook Auto-Dial** to `100`. These field names are from Grandstream support articles and may differ on the V2 firmware; check the HT80x admin guide.
-5. Check `docker exec pots-phone-asterisk asterisk -rx "pjsip show contacts"` shows `ht801` Avail.
-6. Lift the handset: dial tone, clicks, the narration, then the modem tones. Try Auto-Dial `101` to `104` to hear one sound at a time (tone, clicks, modem, story).
-7. `./ring.sh` makes the phone ring and plays extension 100 when answered (`./ring.sh 103` for the modem).
+1. a real dial tone (350 + 440 Hz),
+2. rotary dial clicks,
+3. a short story about An Wang and how computers once called each other over phone lines,
+4. a Bell 103 modem handshake at 300 baud (the tones really carry data: `WANG VS READY` one way, `LOGIN` the other),
+5. a closing line inviting them to hang up and look at the Wang.
 
-## Files
-- `asterisk/pjsip.conf.template`: one endpoint, filled in from `.env` at start. Unknown callers are rejected.
-- `asterisk/extensions.conf`: playback only; anything else goes to congestion.
-- `audio/`: 8 kHz mono 16-bit WAV, mounted read-only. Swap content by replacing files; no restart needed.
-- `tools/make_audio.py`: synthetic dial tone (350+440 Hz), dial clicks, Bell 103 test sound. Test synthesis only; timing and mark/space polarity not checked against the 103A manual.
-- `script/narration.txt`, `script/conclusion.txt`: the words (edit these, then re-render).
-- `tools/render_voice.py`: renders both with the ElevenLabs "Nick 2" voice via curl; key from the environment only.
-- `tools/make_story.sh`: free macOS `say` stand-in for the narration.
-- `tools/make_pickup.py`: joins the narration, the modem tones and the conclusion into `pickup.wav`, the file extension 100 plays after the dial tone and clicks.
+There is no phone line and no network. A Grandstream HT801 adapter and a small Python SIP server on an old PC do it all, joined by one Ethernet cable.
 
-## Safety and limits
-- Test credentials only. Never forward port 5060 or 10000 to 10100 from your router.
-- Phone ring voltage is a shock hazard (about 90 V AC on the network; the HT801 level is unpublished). Do not touch the phone line while it rings. Use the shipped wall supply and do not open the box.
-- Do not connect the HT801 phone port to a wall jack.
+## How it works
 
-## If it does not work
-- Call connects, no sound one way: Docker NAT. On a Linux host use `network_mode: host`; on Docker Desktop confirm `HOST_IP` is right and ports 5060/udp and 10000-10100/udp are not blocked by a firewall.
-- Bell stays silent: the HT801 may not drive an old mechanical ringer; reviewers suggest adjusting the phone's ringer. Pickup still works.
-- Unknown: whether the HT801 can reach the server only after registering; this kit assumes it registers.
-
-
-## Mac bench test without Docker (verified 2026-11-20)
-
-Docker Desktop on a Mac NATs the RTP audio: the HT801 registered and the call
-connected, but no audio flowed (Asterisk sent ~50 packets/s, received none). Run
-the stdlib-only server instead; it needs no install:
-
-```bash
-docker compose down            # free port 5060
-python3 native/sipplay.py      # leave running; lift the handset
+```
+[vintage phone] --phone cord--> [Grandstream HT801] --Ethernet cable--> [old Windows PC]
+                                 192.168.10.2                            192.168.10.1
+                                 powers the line, detects off-hook,     runs native/sipplay.py
+                                 auto-dials 100, speaks SIP              answers, streams audio, hangs up
 ```
 
-Lifting the handset played dial tone, clicks and the full narration/modem/outro.
-It has no authentication and no ringing; use Asterisk on a Linux host (Pi) for those.
+1. **The handset lifts.** The HT801 sees the phone go off-hook.
+2. **The HT801 auto-dials 100.** The visitor never dials, so rotary phones work as well as touch-tone ones.
+3. **INVITE, 200 OK, ACK.** The PC answers with G.711 μ-law (PCMU) audio at 8 kHz.
+4. **RTP audio.** The PC sends one 160-byte packet every 20 ms, about 47 seconds in all.
+5. **BYE.** The PC hangs up when the sequence ends, or the HT801 does if the visitor hangs up first.
 
-## Offline USB install stick (museum PC, no network)
+## What's in the repo
 
-`tools/make_usb_bundle.sh` builds `dist/pots-exhibit/` (and `dist/pots-exhibit.zip`, about 81 MB):
-the exhibit, Python 3.8.10 embeddable for 64- and 32-bit Windows (unzipped, no install needed),
-`INSTALL.bat`/`UNINSTALL.bat`, the HT801 V2 guides, spare Python 3.12 installers and the full source.
-`vendor/` (the downloads) and `dist/` are git-ignored; see the script header for the download URLs.
-On the PC, right-click `INSTALL.bat` > Run as administrator; `README.txt` on the stick covers the HT801
-settings and testing. Verified 2026-11-21 on a Windows 10 laptop: both Pythons pass `testcall.py` over loopback.
+| Path | What it does |
+|---|---|
+| `native/sipplay.py` | **The exhibit server.** Python standard library only (3.8+). Answers REGISTER and INVITE, encodes WAV to G.711 μ-law, streams RTP, sends BYE. Extension 100 plays the full sequence; 101 to 104 play one sound each (dial tone, clicks, modem, story). `--check` loads the audio and exits. |
+| `native/testcall.py` | Loopback self-test: calls extension 101 on 127.0.0.1 and counts the audio packets that come back. PASS at 100 or more. |
+| `usb/` | The offline Windows installer (`INSTALL.bat`, `install.ps1`, `UNINSTALL.bat`) and helpers (`start-exhibit.bat`, `show-log.bat`, `test-call.bat`, `README.txt`). |
+| `tools/make_usb_bundle.sh` | Builds the USB stick folder `dist/pots-exhibit/`. |
+| `tools/make_audio.py` | Generates the dial tone, dial clicks and Bell 103 FSK exchange (8 kHz mono WAV). |
+| `script/` | The words of the narration and the closing line. |
+| `tools/render_voice.py` | Renders the script with ElevenLabs (needs `ELEVENLABS_API_KEY` in the environment; spends credits). `tools/make_story.sh` is a free macOS `say` stand-in. |
+| `tools/make_pickup.py` | Joins narration, modem tones and closing line into `pickup.wav`. |
+| `tools/convert.sh` | Converts a recording (for example an MP3) into the 8 kHz WAV format the server needs. |
+| `asterisk/`, `Dockerfile`, `docker-compose.yml`, `ring.sh` | The original bench setup: Asterisk in Docker, with ringing. Replaced by `sipplay.py` (see the build log). |
+| `native/MUSEUM-PC.md` | Notes on wiring the PC and HT801 back to back, including Linux and manual Windows setup. |
 
-## Project website (`docs/`)
+The audio files (`audio/*.wav`) are generated, not committed.
 
-`docs/index.html` is a static one-page overview of the exhibit and this code, ready for GitHub Pages (Settings › Pages › branch `main`, folder `/docs`). It has no scripts and no build step. Pages is not turned on: the repo is private.
+## Install at the museum (offline, from a USB stick)
+
+The exhibit's spot has no network, so everything travels on one USB stick.
+
+**Build the stick (on a Mac):**
+
+```bash
+python3 -I tools/make_audio.py          # plus the voice steps above for the story
+tools/make_usb_bundle.sh                 # -> dist/pots-exhibit/ and dist/pots-exhibit.zip (~81 MB)
+```
+
+The bundle contains the exhibit, embeddable Python 3.8.10 for 64- and 32-bit Windows (no install needed), the HT801 V2 manuals, spare Python 3.12 installers, the full source and a SHA-256 manifest. `vendor/` (the downloads) and `dist/` are git-ignored; the script header lists the download URLs.
+
+**On the PC (Windows 8.1 to 11):** right-click `INSTALL.bat` › Run as administrator and pick the network port cabled to the HT801. It:
+
+- copies everything to `C:\exhibit` and picks 64- or 32-bit Python,
+- runs a self-check that loads every sound file,
+- opens the firewall for UDP 5060 and 10000–10100,
+- sets that port to 192.168.10.1,
+- turns off sleep and hibernate on mains power,
+- registers a scheduled task that starts the exhibit at power-on, without a login, and restarts it after a crash.
+
+**On the HT801** (web page):
+
+| Setting | Value |
+|---|---|
+| Network Settings › Ethernet Settings | Statically configured, IP 192.168.10.2, mask 255.255.255.0, router and DNS 192.168.10.1 |
+| Port Settings › FXS PORT › Primary SIP Server | 192.168.10.1 |
+| Off-hook Auto-Dial | 100 |
+| Codec | PCMU first, silence suppression off |
+| Fax mode | Pass-Through, Re-INVITE after fax tone off |
+
+To reset a lost HT801, hold RESET for 7 seconds. A rotary phone can't use the HT801's `***` voice menu, because it has no star key.
+
+**Test:** `C:\exhibit\test-call.bat` should say PASS. `C:\exhibit\show-log.bat` shows the live log: lift the handset and watch INVITE, playing, BYE.
+
+## Bench test on a Mac or Linux
+
+No install needed:
+
+```bash
+python3 native/sipplay.py        # leave running, point the HT801's SIP server at this machine, lift the handset
+```
+
+## Safety and limits
+
+- No authentication: use it only on a private cable or a trusted LAN. Never forward port 5060 or 10000–10100 from a router.
+- Ring voltage is a shock hazard (about 90 V AC on the phone network). Use the HT801's own power supply, don't open it, and never connect its phone port to a wall jack.
+- `sipplay.py` does not ring the phone. `ring.sh` in the Asterisk setup does.
+
+## Build log
+
+- **2026-11-17:** sounds generated and the narration recorded.
+- **2026-11-20:** Asterisk in Docker registered the HT801 but no audio arrived, because Docker Desktop on a Mac blocked the RTP. Wrote `sipplay.py`; the full sequence played on the handset.
+- **2026-11-21:** dress rehearsal on a Windows 10 laptop cabled straight to the HT801. The call worked (2,359 packets sent, 2,374 received). USB stick built and checksummed.
+- **2026-11-22:** **live at the museum, first try**, installed from the stick on an old Dell beside the Wang.
+
+Not built yet: ringing from `sipplay.py`, and a phase two where visitors leave a message.
