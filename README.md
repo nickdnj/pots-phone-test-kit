@@ -37,7 +37,7 @@ There is no phone line and no network. A Grandstream HT801 adapter and a small P
 | `tools/make_usb_bundle.sh` | Builds the USB stick folder `dist/pots-exhibit/`. |
 | `tools/make_audio.py` | Generates the dial tone, dial clicks and Bell 103 FSK exchange (8 kHz mono WAV). |
 | `script/` | The words of the narration and the closing line. |
-| `tools/render_voice.py` | Renders the script with ElevenLabs (needs `ELEVENLABS_API_KEY` in the environment; spends credits). `tools/make_story.sh` is a free macOS `say` stand-in. |
+| `tools/render_voice.py` | Renders the script with ElevenLabs (needs `ELEVENLABS_API_KEY` and `VOICE_ID` in the environment; spends credits). `tools/make_story.sh` is a free macOS `say` stand-in. |
 | `tools/make_pickup.py` | Joins narration, modem tones and closing line into `pickup.wav`. |
 | `tools/convert.sh` | Converts a recording (for example an MP3) into the 8 kHz WAV format the server needs. |
 | `asterisk/`, `Dockerfile`, `docker-compose.yml`, `ring.sh` | The original bench setup: Asterisk in Docker, with ringing. Replaced by `sipplay.py` (see the build log). |

@@ -3,9 +3,8 @@
 
 Writes audio/story.wav (narration) and audio/outro.wav (conclusion), 8 kHz mono 16-bit, ready for
 tools/make_pickup.py. Uses ELEVENLABS_API_KEY from the environment (never printed or stored).
-This spends ElevenLabs credits (a few hundred characters per run). Voice id and settings come from
-the wiki page projects/vcf-social-shorts/_index.md: "Nick 2", speed 1.04, stability 0.5,
-similarity 0.75, style 0.4. Override with VOICE_ID / SPEED.
+This spends ElevenLabs credits (a few hundred characters per run). Set VOICE_ID to your ElevenLabs
+voice id (required). Settings: speed 1.04 (override with SPEED), stability 0.5, similarity 0.75, style 0.4.
 """
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
@@ -13,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KEY = os.environ.get("ELEVENLABS_API_KEY", "")
 VOICE_ID = os.environ.get("VOICE_ID", "")
+if not VOICE_ID:
+    sys.exit("VOICE_ID not set (your ElevenLabs voice id)")
 VS = {"stability": 0.5, "similarity_boost": 0.75, "style": 0.4, "speed": float(os.environ.get("SPEED", "1.04"))}
 
 def render(text, out):
